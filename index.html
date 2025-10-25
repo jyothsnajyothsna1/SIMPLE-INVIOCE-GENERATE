@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial
+        }
+
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            line-height: 1.4;
+            background: #0a0a0a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 12px;
+            color: #e5e5e5;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: none;
+            margin: 0 auto;
+            background-color: #1a1a1a;
+            padding: 18px 24px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            height: auto;
+            border: 1px solid #2a2a2a;
+        }
+
+        /* Two-column layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 42%;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .left-column,
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Scrollable items area - fixed height to avoid page growth */
+        .items-scroll {
+            max-height: calc(100vh - 340px);
+            overflow-y: auto;
+            padding-right: 6px;
+        }
+
+        /* Custom scrollbar for dark theme */
+        .items-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .items-scroll::-webkit-scrollbar-track {
+            background: #1a1a1a;
+            border-radius: 4px;
+        }
+
+        .items-scroll::-webkit-scrollbar-thumb {
+            background: #3a3a3a;
+            border-radius: 4px;
+        }
+
+        .items-scroll::-webkit-scrollbar-thumb:hover {
+            background: #4a4a4a;
+        }
+
+        /* compact card and typographic adjustments */
+        .item-card {
+            padding: 12px;
+        }
+
+        .item-name {
+            font-size: 1em;
+        }
+
+        .detail-label {
+            font-size: 0.78em;
+        }
+
+        .detail-value {
+            font-size: 0.95em;
+        }
+
+        .total-value {
+            font-size: 1em;
+        }
+
+        /* Reduce section paddings globally for compact layout */
+        .form-section,
+        .invoice-info,
+        .item-form,
+        .calculations,
+        .customer-details,
+        .items-grid-container,
+        .totals {
+            padding: 12px;
+        }
+
+        /* Customer Details Styles */
+        .customer-details {
+            background-color: #222222;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            border: 1px solid #2a2a2a;
+        }
+
+        .customer-details h2 {
+            font-size: 1em;
+            margin-bottom: 8px;
+            color: #e5e5e5;
+        }
+
+        .customer-form {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .customer-form .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        .customer-form input,
+        textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #3a3a3a;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            background-color: #2a2a2a;
+            color: #e5e5e5;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+            color: #666666;
+            opacity: 1;
+            font-size: 0.95em;
+        }
+
+        input:hover,
+        textarea:hover {
+            border-color: #4a4a4a;
+            background-color: #333333;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.3);
+            background-color: #2a2a2a;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .container {
+                padding: 12px;
+                gap: 8px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+                margin: 0 0 12px;
+            }
+
+            .customer-form {
+                grid-template-columns: 1fr;
+            }
+
+            .customer-form .form-group.full-width {
+                grid-column: span 1;
+            }
+
+            .form-section,
+            .invoice-info,
+            .item-form,
+            .calculations {
+                padding: 12px;
+                margin-bottom: 8px;
+            }
+
+            .form-section .row,
+            .info-group,
+            .form-group,
+            .calc-group {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                margin-bottom: 12px;
+            }
+
+            .form-section .row label,
+            .info-group label,
+            .form-group label,
+            .calc-group label {
+                width: 100%;
+                margin-bottom: 4px;
+            }
+
+            .items-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .items-scroll {
+                max-height: 260px;
+            }
+
+            .item-card {
+                padding: 12px;
+            }
+
+            input,
+            textarea,
+            button {
+                font-size: 0.95em;
+                padding: 8px 12px;
+            }
+
+            .actions {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .actions button {
+                width: 100%;
+            }
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            color: #e5e5e5;
+        }
+
+        .form-section,
+        .invoice-info,
+        .item-form,
+        .calculations {
+            background-color: #222222;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            border: 1px solid #2a2a2a;
+        }
+
+        .form-section .row,
+        .info-group,
+        .form-group,
+        .calc-group {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .form-section .row label,
+        .info-group label,
+        .form-group label,
+        .calc-group label {
+            width: 110px;
+            font-size: 1.05em;
+            color: #b5b5b5;
+            font-weight: 500;
+        }
+
+        .form-section .row input,
+        .info-group input,
+        .form-group input,
+        .calc-group input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 2px solid #3a3a3a;
+            border-radius: 8px;
+            font-size: 0.95em;
+            transition: all 0.3s ease;
+            background-color: #2a2a2a;
+            color: #e5e5e5;
+        }
+
+        .form-section .row input::placeholder,
+        .info-group input::placeholder,
+        .form-group input::placeholder,
+        .calc-group input::placeholder {
+            color: #666666;
+            opacity: 1;
+            font-size: 1.05em;
+        }
+
+        .form-section .row input:hover,
+        .info-group input:hover,
+        .form-group input:hover,
+        .calc-group input:hover {
+            border-color: #4a4a4a;
+            background-color: #333333;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .form-section .row input:focus,
+        .info-group input:focus,
+        .form-group input:focus,
+        .calc-group input:focus {
+            outline: none;
+            border-color: #2980b9;
+            box-shadow: 0 0 0 4px rgba(41, 128, 185, 0.3);
+            background-color: #2a2a2a;
+            transform: translateY(-1px);
+        }
+
+        .form-section .row.small label {
+            width: 90px;
+        }
+
+        .calculations .btn-group {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 10px;
+        }
+
+        .btn-add {
+            padding: 10px 20px;
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-add:hover {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        .btn-add:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+        }
+
+        .items-grid-container {
+            background-color: #222222;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            margin-top: 0;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            border: 1px solid #2a2a2a;
+        }
+
+        .items-grid-header {
+            margin-bottom: 12px;
+        }
+
+        .items-grid-header h2 {
+            font-size: 1.1rem;
+            color: #e5e5e5;
+            font-weight: 600;
+        }
+
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 18px;
+        }
+
+        .item-card {
+            background: #2a2a2a;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid #3a3a3a;
+        }
+
+        .item-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            border-color: #4a4a4a;
+        }
+
+        .item-name {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #e5e5e5;
+            margin-bottom: 12px;
+        }
+
+        .item-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .item-detail {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-label {
+            font-size: 0.85em;
+            color: #888888;
+            margin-bottom: 4px;
+        }
+
+        .detail-value {
+            font-size: 1em;
+            color: #b5b5b5;
+            font-weight: 500;
+        }
+
+        .item-total {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #3a3a3a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .total-label {
+            font-size: 0.9em;
+            color: #888888;
+        }
+
+        .total-value {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #3498db;
+            font-family: 'Monaco', 'Consolas', monospace;
+        }
+
+        .totals {
+            background-color: #222222;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            border: 1px solid #2a2a2a;
+        }
+
+        .totals .total-row {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 0.95em;
+            color: #e5e5e5;
+            margin: 0;
+        }
+
+        .totals .label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            color: #888888;
+        }
+
+        .totals .percentage {
+            color: #888888;
+            font-size: 0.95em;
+            white-space: nowrap;
+        }
+
+        .totals p span:not(.label):not(.percentage) {
+            display: inline-block;
+            font-weight: 500;
+            min-width: 120px;
+            text-align: right;
+            margin-left: 15px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            color: #b5b5b5;
+        }
+
+        .totals p.grand-total {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 2px solid #3a3a3a;
+            font-size: 1.25em;
+            color: #e5e5e5;
+            font-weight: 600;
+        }
+
+        .totals p.grand-total span {
+            color: #3498db;
+            font-weight: 700;
+            background-color: #1a2332;
+            padding: 8px 15px;
+            border-radius: 6px;
+            min-width: 150px;
+        }
+
+        .actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            background-color: #222222;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            justify-content: space-between;
+            border: 1px solid #2a2a2a;
+        }
+
+        .actions button {
+            padding: 15px 30px;
+            border-radius: 8px;
+            border: none;
+            background: #10b981;
+            color: #fff;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-width: 140px;
+        }
+
+        .actions button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .actions button:active {
+            transform: translateY(0);
+        }
+
+        .actions button.btn-generate {
+            background: #2563eb;
+        }
+
+        .actions button.btn-generate:hover {
+            background: #1d4ed8;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        .actions button.btn-save {
+            background: #10b981;
+        }
+
+        .actions button.btn-save:hover {
+            background: #059669;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .actions button.btn-clear {
+            background: #ef4444;
+        }
+
+        .actions button.btn-clear:hover {
+            background: #dc2626;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+        }
+
+        .history-section {
+            margin-top: 18px
+        }
+
+        #invoiceList {
+            list-style: none;
+            padding: 0
+        }
+
+        #invoiceList li {
+            padding: 8px;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #2a2a2a
+        }
+
+        .small-muted {
+            font-size: 12px;
+            color: #888888
+        }
+
+        .remove-btn {
+            background: #ef4444;
+            border: none;
+            color: #fff;
+            padding: 6px 8px;
+            border-radius: 6px
+        }
+
+        @media (max-width:700px) {
+            .form-section .row {
+                flex-direction: column;
+                align-items: stretch
+            }
+
+            .form-section .row label {
+                width: auto
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container" role="main">
+        <h1>Invoice Generator</h1>
+
+        <div class="main-grid">
+            <div class="left-column">
+                <!-- Invoice Info -->
+                <div class="invoice-info">
+                    <div class="info-group">
+                        <label for="invoiceNumber">Invoice #:</label>
+                        <input type="text" id="invoiceNumber" name="invoiceNumber" aria-label="Invoice number"
+                            title="Invoice number" placeholder="INV-0000" readonly>
+                    </div>
+                    <div class="info-group">
+                        <label for="invoiceDate">Date:</label>
+                        <input type="date" id="invoiceDate" name="invoiceDate" aria-label="Invoice date"
+                            title="Invoice date">
+                    </div>
+                </div>
+
+                <!-- Customer Details -->
+                <div class="customer-details">
+                    <h2>Customer Information</h2>
+                    <div class="customer-form">
+                        <div class="form-group">
+                            <label for="customerName">Customer Name:</label>
+                            <input type="text" id="customerName" name="customerName" aria-label="Customer name"
+                                title="Customer name" placeholder="Enter customer name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="customerEmail">Email:</label>
+                            <input type="email" id="customerEmail" name="customerEmail" aria-label="Customer email"
+                                title="Customer email" placeholder="Enter email address">
+                        </div>
+                        <div class="form-group">
+                            <label for="customerPhone">Phone:</label>
+                            <input type="tel" id="customerPhone" name="customerPhone" aria-label="Customer phone"
+                                title="Customer phone" placeholder="Enter phone number" pattern="[0-9]{10}">
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="customerAddress">Billing Address:</label>
+                            <textarea id="customerAddress" name="customerAddress" aria-label="Customer billing address"
+                                title="Customer billing address" placeholder="Enter complete billing address"
+                                rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Item Form -->
+                <form class="item-form" aria-label="Add item form">
+                    <div class="form-group">
+                        <label for="itemName">Item Name:</label>
+                        <input type="text" id="itemName" name="itemName" aria-label="Item name" title="Name of the item"
+                            placeholder="Enter item name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="quantity">Quantity:</label>
+                        <input type="number" id="quantity" name="quantity" aria-label="Quantity"
+                            title="Quantity of items" placeholder="Enter quantity" min="1" value="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="price">Price per Item (₹):</label>
+                        <input type="number" id="price" name="price" aria-label="Price per item"
+                            title="Price per item in rupees" placeholder="Enter price in ₹" step="0.01" min="0"
+                            required>
+                    </div>
+                </form>
+
+                <!-- Calculations -->
+                <div class="calculations">
+                    <div class="calc-group">
+                        <label for="taxRate">Tax Rate (%):</label>
+                        <input type="number" id="taxRate" name="taxRate" aria-label="Tax rate percentage"
+                            title="Tax rate in percentage" placeholder="Enter tax rate" min="0" max="100" value="0"
+                            step="0.1" onchange="updateTotals()">
+                    </div>
+                    <div class="calc-group">
+                        <label for="discount">Discount (%):</label>
+                        <input type="number" id="discount" name="discount" aria-label="Discount percentage"
+                            title="Discount percentage" placeholder="Enter discount %" min="0" max="100" value="0"
+                            step="0.1" onchange="updateTotals()">
+                    </div>
+                    <div class="calc-group btn-group">
+                        <button type="button" onclick="addItem()" class="btn-add"
+                            aria-label="Add item to invoice">Generate Sub Total </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-column">
+                <!-- Items Grid -->
+                <div class="items-grid-container">
+                    <div class="items-grid-header">
+                        <h2>SUB TOTAL</h2>
+                    </div>
+                    <div class="items-scroll">
+                        <div id="itemsGrid" class="items-grid" aria-label="Invoice items">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Totals -->
+                <div class="totals" aria-live="polite">
+                    <p class="total-row"><span class="label">Sub Total:</span> <span id="subtotal"
+                            aria-label="Subtotal amount">₹0.00</span></p>
+                    <p class="total-row"><span class="label">Tax:</span> <span id="tax"
+                            aria-label="Tax amount">₹0.00</span></p>
+                    <p class="total-row"><span class="label">Discount <span class="percentage"
+                                id="discountPercentage"></span>%</span> <span id="discountAmount"
+                            aria-label="Discount amount">₹0.00</span></p>
+                    <p class="grand-total"><span class="label">Grand Total:</span> <span id="grandTotal"
+                            aria-label="Grand total amount">₹0.00</span></p>
+                </div>
+
+                <!-- Actions -->
+                <div class="actions">
+                    <button onclick="generatePDF()" class="btn-generate" aria-label="Generate PDF invoice">Generate
+                        PDF</button>
+                    <button onclick="clearInvoice()" class="btn-clear" aria-label="Clear all invoice data">Clear
+                        All</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Initialize items array and set up invoice number
+        let items = [];
+        const { jsPDF } = window.jspdf;
+
+        // Generate a random invoice number when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+            document.getElementById('invoiceDate').valueAsDate = new Date();
+        });
+
+        function generateInvoiceNumber() {
+            return 'INV-' + Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        }
+
+        // Add item to the list
+        function addItem() {
+            const name = document.getElementById('itemName').value;
+            const qty = parseInt(document.getElementById('quantity').value);
+            const price = parseFloat(document.getElementById('price').value);
+
+            if (!name || isNaN(qty) || isNaN(price)) {
+                alert('Please fill in all fields correctly');
+                return;
+            }
+
+            items.push({ name, qty, price });
+            displayItems();
+            clearItemForm();
+            updateTotals();
+        }
+
+        // Display items in the grid
+        function displayItems() {
+            const grid = document.getElementById('itemsGrid');
+            grid.innerHTML = '';
+
+            items.forEach((item) => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+            <div class="item-name">${item.name}</div>
+            <div class="item-details">
+                <div class="item-detail">
+                    <span class="detail-label">Quantity</span>
+                    <span class="detail-value">${item.qty}</span>
+                </div>
+                <div class="item-detail">
+                    <span class="detail-label">Price</span>
+                    <span class="detail-value">${formatToINR(item.price)}</span>
+                </div>
+            </div>
+            <div class="item-total">
+                <span class="total-label">Sub Total</span>
+                <span class="total-value">${formatToINR(item.qty * item.price)}</span>
+            </div>
+        `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Clear item form after adding
+        function clearItemForm() {
+            document.getElementById('itemName').value = '';
+            document.getElementById('quantity').value = '1';
+            document.getElementById('price').value = '';
+        }
+
+        // Update totals when changes are made
+        function updateTotals() {
+            const subtotal = items.reduce((sum, item) => sum + (item.qty * item.price), 0);
+            const taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+            const discountPercentage = parseFloat(document.getElementById('discount').value) || 0;
+
+            const tax = subtotal * (taxRate / 100);
+            const discount = subtotal * (discountPercentage / 100);
+            const grandTotal = subtotal + tax - discount;
+
+            document.getElementById('subtotal').textContent = formatToINR(subtotal).replace('₹', '');
+            document.getElementById('tax').textContent = formatToINR(tax).replace('₹', '');
+            document.getElementById('discountPercentage').textContent = discountPercentage;
+            document.getElementById('discountAmount').textContent = formatToINR(discount).replace('₹', '');
+            document.getElementById('grandTotal').textContent = formatToINR(grandTotal).replace('₹', '');
+        }
+
+        // Format number to Indian Rupees
+        function formatToINR(number) {
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                minimumFractionDigits: 2
+            }).format(number);
+        }
+
+        // Generate PDF invoice
+        function generatePDF() {
+            const doc = new jsPDF();
+            const invoiceNumber = document.getElementById('invoiceNumber').value;
+            const invoiceDate = document.getElementById('invoiceDate').value;
+
+            // Add header
+            doc.setFontSize(24);
+            doc.text('INVOICE', 105, 20, { align: 'center' });
+
+            // Add invoice info
+            doc.setFontSize(12);
+            doc.text(`Invoice Number: ${invoiceNumber}`, 20, 40);
+            doc.text(`Date: ${new Date(invoiceDate).toLocaleDateString('en-IN')}`, 20, 50);
+
+            // Add customer details
+            const customerName = document.getElementById('customerName').value;
+            const customerEmail = document.getElementById('customerEmail').value;
+            const customerPhone = document.getElementById('customerPhone').value;
+            const customerAddress = document.getElementById('customerAddress').value;
+
+            doc.setFontSize(14);
+            doc.text('Bill To:', 20, 70);
+            doc.setFontSize(11);
+            doc.text(customerName, 20, 80);
+            doc.text(customerAddress.split('\n'), 20, 90);
+            const addressLines = customerAddress.split('\n').length;
+            doc.text(`Phone: ${customerPhone}`, 20, 90 + (addressLines * 7));
+            doc.text(`Email: ${customerEmail}`, 20, 97 + (addressLines * 7));
+
+            // Adjust starting Y position for items table
+            const tableStartY = 110 + (addressLines * 7);
+
+            // Add items table
+            const tableData = items.map(item => [
+                item.name,
+                item.qty,
+                item.price.toFixed(2) + ' Rupees',
+                (item.qty * item.price).toFixed(2) + ' Rupees'
+            ]);
+
+            doc.autoTable({
+                startY: tableStartY,
+                head: [['Item Description', 'Quantity', 'Rate', 'Amount']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: {
+                    fillColor: [51, 51, 51],
+                    textColor: [255, 255, 255],
+                    fontSize: 10,
+                    fontStyle: 'bold'
+                },
+                bodyStyles: {
+                    fontSize: 9
+                },
+                columnStyles: {
+                    0: { cellWidth: 80 },
+                    1: { halign: 'center' },
+                    2: { halign: 'right' },
+                    3: { halign: 'right' }
+                }
+            });
+
+            // Add totals
+            const finalY = doc.lastAutoTable.finalY + 10;
+            const subtotal = items.reduce((sum, item) => sum + (item.qty * item.price), 0);
+            const taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+            const discountPercentage = parseFloat(document.getElementById('discount').value) || 0;
+            const tax = subtotal * (taxRate / 100);
+            const discount = subtotal * (discountPercentage / 100);
+            const grandTotal = subtotal + tax - discount;
+
+            // Create a table for totals
+            const totalsData = [
+                ['Subtotal:', '', '', subtotal.toFixed(2) + ' Rupees'],
+                ['Tax (' + taxRate + '%):', '', '', tax.toFixed(2) + ' Rupees'],
+                ['Discount (' + discountPercentage + '%):', '', '', discount.toFixed(2) + ' Rupees'],
+                ['Grand Total:', '', '', grandTotal.toFixed(2) + ' Rupees']
+            ];
+
+            doc.autoTable({
+                startY: finalY,
+                body: totalsData,
+                theme: 'plain',
+                bodyStyles: { fontSize: 10 },
+                columnStyles: {
+                    0: { cellWidth: 80, fontStyle: 'bold' },
+                    3: { halign: 'right', fontStyle: 'bold' }
+                }
+            });
+
+            // Add footer
+            const pageHeight = doc.internal.pageSize.height;
+            doc.setFontSize(9);
+            doc.text('Thank you for your business!', 105, pageHeight - 20, { align: 'center' });
+
+            // Save the PDF
+            doc.save(`invoice-${invoiceNumber}.pdf`);
+        }
+
+        // Clear all data
+        function clearInvoice() {
+            if (confirm('Are you sure you want to clear all data?')) {
+                items = [];
+                document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+                document.getElementById('invoiceDate').valueAsDate = new Date();
+                document.getElementById('taxRate').value = '0';
+                document.getElementById('discount').value = '0';
+                displayItems();
+                updateTotals();
+                clearItemForm();
+            }
+        }
+    </script>
+</body>
+
+</html>
